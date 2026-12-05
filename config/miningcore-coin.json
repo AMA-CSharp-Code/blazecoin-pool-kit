@@ -1,0 +1,20 @@
+{
+  "blazecoin": {
+    "name": "Blazecoin",
+    "canonicalName": "Blazecoin",
+    "symbol": "BLZ",
+    "family": "bitcoin",
+    "website": "https://blazecoin.co.uk",
+    "market": "",
+    "twitter": "",
+    "telegram": "https://t.me/blazecoin_official",
+    "discord": "",
+    "coinbaseHasher": { "hash": "sha256d" },
+    "headerHasher": { "hash": "scrypt", "args": [ 1024, 1 ] },
+    "blockHasher": { "hash": "reverse", "args": [ { "hash": "sha256d" } ] },
+    "shareMultiplier": 65536,
+    "explorerBlockLink": "https://blazecoin.co.uk/block/$height$",
+    "explorerTxLink": "https://blazecoin.co.uk/tx/{0}",
+    "explorerAccountLink": "https://blazecoin.co.uk/address/{0}"
+  }
+}

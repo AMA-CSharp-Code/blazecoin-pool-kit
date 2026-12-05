@@ -1,0 +1,23 @@
+# blazecoin.conf for a pool node (Blazecoin Core 2.1.5)
+# Linux: ~/.blazecoinv2.0/blazecoin.conf    Windows: %LOCALAPPDATA%\BlazecoinV2.0\blazecoin.conf
+
+server=1
+daemon=1
+
+# RPC: localhost only. Generate the rpcauth line with rpcauth.py (Bitcoin Core format); the password goes only into
+# your pool software's config.
+rpcbind=127.0.0.1
+rpcallowip=127.0.0.1
+rpcauth=poolrpc:REPLACE_WITH_SALT$REPLACE_WITH_HASH
+# rpcport=55413                 # default
+
+# Pool software makes many RPC calls; give it room.
+rpcthreads=8
+rpcworkqueue=64
+
+# P2P: open 55414 inbound so blocks propagate quickly.
+listen=1
+# port=55414                    # default
+maxconnections=64
+
+# Keep the mempool and fee settings at their defaults unless you know why you are changing them.

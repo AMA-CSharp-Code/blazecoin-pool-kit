@@ -1,0 +1,23 @@
+# What is different about Blazecoin
+
+If you know Litecoin, most of Blazecoin is familiar. These are the points that are not.
+
+| Point | Detail | What to do |
+|---|---|---|
+| **Pool address** | Wallet addresses are post-quantum (`BQ…`, ML-DSA-44) by default; standard pool software builds a P2PKH coinbase from a Base58 address | Use a legacy **`B…`** address for the pool and every fee recipient: `getnewaddress "pool" legacy` |
+| **30-second blocks** | Target spacing 30 s; work goes stale twice as fast as on Litecoin (150 s) | Poll `getblocktemplate` every ~500 ms (`blockRefreshInterval: 500`); keep job rebroadcast short |
+| **Per-block difficulty** | Phoenix-413 (per-block ASERT, since block 4,194,000) retargets every block, so difficulty follows the network hash rate closely, up and down | Nothing to configure; expect difficulty to move with large miners arriving and leaving |
+| **Coinbase maturity** | **30** blocks (Litecoin: 100) | Pool software that waits for 100+ confirmations is fine; it just pays later than it could |
+| **SegWit** | Never active on Blazecoin: `getblocktemplate` returns no `default_witness_commitment`. But, as in Bitcoin Core 28, the call itself must include the rule: `{"rules":["segwit"]}`, or it is refused | Pool software already sends it; nothing to disable; do not add a witness commitment |
+| **Block reward** | **25.8125 BLZ**; halves every 1,051,200 blocks (about a year at 30 s); next halving at block 5,256,000 | Read it from `coinbasevalue` in the template, as usual; never hard-code it |
+| **Network magic** | `fbc0b6db` on mainnet: **the same bytes as Litecoin** (testnet `edb2a8cd`) | Software that connects to the node over P2P must use port **55414**, not Litecoin's 9333, or it may talk to a Litecoin node |
+| **Ports** | RPC 55413, P2P 55414 (testnet 55423 / 55424) | Firewall RPC; open P2P inbound |
+| **Miners' payout addresses** | Miners may give a legacy `B…` or a post-quantum `BQ…` address. The node accepts both (`validateaddress`) and can pay both | **Test `BQ…` payouts on your pool software before allowing them**: some pool software checks addresses itself and may refuse a 52-character address; if it does, ask miners for a `B…` address |
+| **Payout change** | Change from payout transactions goes to a post-quantum address in the pool wallet | Normal; the wallet spends it like any other coin |
+| **No token** | Blazecoin is a coin with its own chain; it has **no token** on any other chain. Fake "Blazecoin" tokens exist | Never list a token contract for BLZ |
+
+## Merged mining
+
+Blazecoin can be the **parent** chain in merged mining: the Blazecoin pool merge-mines 27 scrypt coins on the same
+hash. Standard Miningcore does not do merged mining out of the box; a guide for BLZ as the parent is planned for this
+kit. A pool that mines BLZ alone needs none of it.
