@@ -33,6 +33,7 @@ services:
       target: db
     image: blazecoin-pool-kit/db:mc-v74
     restart: unless-stopped
+    stop_grace_period: 1m          # let Postgres finish its shutdown checkpoint
     environment:
       POSTGRES_USER: miningcore
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -52,6 +53,7 @@ services:
       target: miningcore
     image: blazecoin-pool-kit/miningcore:v74
     restart: unless-stopped
+    stop_grace_period: 1m          # let Miningcore store the shares it still holds
     depends_on:
       db:
         condition: service_healthy

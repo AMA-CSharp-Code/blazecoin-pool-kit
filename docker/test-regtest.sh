@@ -57,4 +57,8 @@ print("".join(chr(c) if 32 <= c < 127 else "." for c in raw))')
 case " $paid " in *" $address "*) ;; *) echo "FAIL: block ${height} does not pay the pool address ${address} (pays: ${paid})"; exit 1 ;; esac
 case "$coinbase_text" in *pool-kit-regtest*) ;; *) echo "FAIL: block ${height} does not carry the pool name"; exit 1 ;; esac
 
-echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}"
+# The node must finish its own shutdown (database and wallet flushed) before its container ends.
+"${compose[@]}" stop node >/dev/null 2>&1
+"${compose[@]}" logs --no-log-prefix node 2>/dev/null | grep "Shutdown:" | tail -1 | grep -q "Shutdown: done" || { echo "FAIL: the node container ended before the node finished shutting down"; exit 1; }
+
+echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}; the node shut down cleanly"

@@ -24,7 +24,9 @@ if [ ! -f "$conf" ]; then
   hash=$(printf '%s' "$RPC_PASSWORD" | openssl dgst -sha256 -hmac "$salt" | sed 's/^.*= //')
   section=""
   [ "$NETWORK" = regtest ] && section="[regtest]"
-  cat > "$conf" <<EOF
+  # Written to a temporary file and moved into place, so a container stopped half-way never leaves a partial
+  # config (which would never be rewritten, because the file would exist).
+  cat > "$conf.tmp" <<EOF
 # Written by the pool kit's node container on its first start. Edit it here; it is not rewritten.
 server=1
 ${section}
@@ -37,6 +39,7 @@ rpcthreads=8
 rpcworkqueue=64
 wallet=${WALLET}
 EOF
+  mv "$conf.tmp" "$conf"
 fi
 
 args=(-datadir=/data -printtoconsole=1)
@@ -47,8 +50,13 @@ if [ "$NETWORK" = regtest ]; then
   cli+=(-regtest)
 fi
 
+# Docker stops a container with SIGTERM to this script. The node must be asked to stop over RPC and then be
+# WAITED for: it flushes its block database and the wallet on the way out, and the container must not end first.
 stop_node() { "${cli[@]}" stop >/dev/null 2>&1 || true; }
 trap stop_node TERM INT
+wait_for_exit() {   # wait returns early when a signal arrives; keep waiting until the node has really gone
+  while kill -0 "$1" 2>/dev/null; do wait "$1" || true; done
+}
 
 # The wallet named in the config must exist before the node is told to load it, so the first start
 # creates it with the config's wallet line ignored.
@@ -59,7 +67,7 @@ if [ ! -d "/data/$( [ "$NETWORK" = regtest ] && echo regtest/ )wallets/${WALLET}
   "${cli[@]}" createwallet "$WALLET" >/dev/null
   echo "created wallet ${WALLET}"
   "${cli[@]}" stop >/dev/null
-  wait "$pid" || true
+  wait_for_exit "$pid"
 fi
 
 blazecoind "${args[@]}" &
@@ -72,9 +80,12 @@ done
 if [ "$NETWORK" = regtest ] && [ ! -s /shared/pool-address ]; then
   address=$("${cli[@]}" getnewaddress pool legacy)
   "${cli[@]}" generatetoaddress 101 "$address" >/dev/null
-  printf '%s' "$address" > /shared/pool-address
+  # Moved into place whole, so Miningcore (which waits for this file) never reads half an address.
+  printf '%s' "$address" > /shared/pool-address.tmp
+  mv /shared/pool-address.tmp /shared/pool-address
   echo "regtest pool address ${address}, 101 blocks mined"
 fi
 echo "node ready"
 
-wait "$pid"
+wait_for_exit "$pid"
+echo "node stopped"
