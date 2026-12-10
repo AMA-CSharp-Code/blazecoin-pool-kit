@@ -23,6 +23,13 @@ COPY config/miningcore-coin.json /tmp/blazecoin-coin.json
 RUN jq -s '.[0] * .[1]' src/Miningcore/coins.json /tmp/blazecoin-coin.json > /tmp/coins.json \
  && mv /tmp/coins.json src/Miningcore/coins.json \
  && jq -e '.blazecoin.symbol == "BLZ"' src/Miningcore/coins.json
+# Miningcore v74 keeps /api/admin and /metrics to this machine with a path check that is case-sensitive, while its
+# routes match any case: /API/ADMIN/... got past the check (a miner's balance and payout settings, from anywhere the
+# API is reachable). The upstream project is archived, so the check is made case-insensitive here, and the build
+# stops if the line is not found.
+RUN f=src/Miningcore/Api/Middlewares/IPAccessWhitelistMiddleware.cs \
+ && sed -i 's/context\.Request\.Path\.Value\.StartsWith(x)/context.Request.Path.Value.StartsWith(x, System.StringComparison.OrdinalIgnoreCase)/' "$f" \
+ && grep -q 'StartsWith(x, System.StringComparison.OrdinalIgnoreCase)' "$f"
 WORKDIR /src/src/Miningcore
 # Miningcore's build asks GitVersion for its version, which needs the project's whole git history; this build
 # fetches one commit, so GitVersion is switched off and the release's version is stamped instead (Miningcore

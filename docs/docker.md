@@ -45,14 +45,17 @@ Start the node on its own and let it sync. This takes some hours:
 
 ```bash
 docker compose up -d --build node
-docker compose exec node blazecoin-cli -datadir=/data -rpcport=55413 -rpcuser=poolrpc -rpcpassword=YOUR_RPC_PASSWORD getblockchaininfo
+docker compose exec node blazecoin-cli -datadir=/data getblockchaininfo
 ```
+
+`blazecoin-cli` logs in with the node's cookie file, so no password goes on the command line (where other users of
+the machine could see it in a process list, and where it would land in your shell history).
 
 Wait for `"initialblockdownload": false`. Then get the pool address from the node's pool wallet. It must be a legacy
 `B…` address:
 
 ```bash
-docker compose exec node blazecoin-cli -datadir=/data -rpcport=55413 -rpcuser=poolrpc -rpcpassword=YOUR_RPC_PASSWORD getnewaddress pool legacy
+docker compose exec node blazecoin-cli -datadir=/data getnewaddress pool legacy
 ```
 
 Put it in `.env` as `POOL_ADDRESS` (and `FEE_ADDRESS` if the fee goes elsewhere), then start the rest:
@@ -71,7 +74,7 @@ The pool's coins are in the node's wallet, on the `node-data` volume. Back it up
 regularly after that:
 
 ```bash
-docker compose exec node blazecoin-cli -datadir=/data -rpcport=55413 -rpcuser=poolrpc -rpcpassword=YOUR_RPC_PASSWORD backupwallet /data/pool-wallet-backup.dat
+docker compose exec node blazecoin-cli -datadir=/data backupwallet /data/pool-wallet-backup.dat
 docker compose cp node:/data/pool-wallet-backup.dat ./pool-wallet-backup.dat
 ```
 
@@ -95,5 +98,7 @@ block 4,750,000**: see [the soft fork](blazecoin-specifics.md#soft-fork-at-block
 
 - Merged mining. Standard Miningcore cannot be a merged-mining parent.
 - TLS, a web front end, or a firewall in front of the stratum ports: put those in front as you would for any pool.
+  If a web front end makes Miningcore's API public, pass on only `/api/pools` and keep `/api/admin` and `/metrics`
+  private, in any spelling (the kit's Miningcore refuses them from outside, and `test-regtest.sh` checks that).
 - Payment safety beyond Miningcore's own: read Miningcore's documentation on payments before turning
   `PAYMENTS` on for real miners.

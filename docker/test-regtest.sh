@@ -41,15 +41,14 @@ done
 echo "Miningcore recorded block ${height}"
 
 cli=("${compose[@]}" exec -T node blazecoin-cli -regtest -datadir=/data -rpcport=55413)
-creds=(-rpcuser=testrpc "-rpcpassword=$(grep ^RPC_PASSWORD .env.regtest-test | cut -d= -f2)")
 address=$("${compose[@]}" exec -T node cat /shared/pool-address)
-hash=$("${cli[@]}" "${creds[@]}" getblockhash "$height")
-paid=$("${cli[@]}" "${creds[@]}" getblock "$hash" 2 | "$py" -c '
+hash=$("${cli[@]}" getblockhash "$height")
+paid=$("${cli[@]}" getblock "$hash" 2 | "$py" -c '
 import sys, json
 b = json.load(sys.stdin)
 cb = b["tx"][0]
 print(" ".join(o["scriptPubKey"].get("address", "") for o in cb["vout"]))')
-coinbase_text=$("${cli[@]}" "${creds[@]}" getblock "$hash" 2 | "$py" -c '
+coinbase_text=$("${cli[@]}" getblock "$hash" 2 | "$py" -c '
 import sys, json
 raw = bytes.fromhex(json.load(sys.stdin)["tx"][0]["vin"][0]["coinbase"])
 print("".join(chr(c) if 32 <= c < 127 else "." for c in raw))')
@@ -57,8 +56,23 @@ print("".join(chr(c) if 32 <= c < 127 else "." for c in raw))')
 case " $paid " in *" $address "*) ;; *) echo "FAIL: block ${height} does not pay the pool address ${address} (pays: ${paid})"; exit 1 ;; esac
 case "$coinbase_text" in *pool-kit-regtest*) ;; *) echo "FAIL: block ${height} does not carry the pool name"; exit 1 ;; esac
 
+# Miningcore's admin API and metrics must refuse a caller from outside its container in any spelling of the path.
+# (The API is published on 127.0.0.1, but Docker hands the request on from the network's gateway, not loopback.)
+for path in /api/admin/stats/gc /API/ADMIN/stats/gc /Api/Admin/stats/gc //api/admin/stats/gc /api//admin/stats/gc \
+            /api/%61dmin/stats/gc /metrics /METRICS; do
+  sleep 1.2   # stay under the API's 5 requests a second, or the answer is 429 instead
+  code=$(curl -s -w '
+%{http_code}' --path-as-is "http://127.0.0.1:4000${path}" | tail -n 1)
+  case "$code" in 403|404) ;; *) echo "FAIL: ${path} answered ${code}; the admin API must refuse it"; exit 1 ;; esac
+done
+sleep 1.2
+code=$(curl -s -w '
+%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"paymentThreshold":5}' \
+  "http://127.0.0.1:4000/API/ADMIN/pools/blz/miners/${address}/settings" | tail -n 1)
+[ "$code" = 403 ] || { echo "FAIL: a miner's settings could be changed through the admin API (${code})"; exit 1; }
+
 # The node must finish its own shutdown (database and wallet flushed) before its container ends.
 "${compose[@]}" stop node >/dev/null 2>&1
 "${compose[@]}" logs --no-log-prefix node 2>/dev/null | grep "Shutdown:" | tail -1 | grep -q "Shutdown: done" || { echo "FAIL: the node container ended before the node finished shutting down"; exit 1; }
 
-echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}; the node shut down cleanly"
+echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}; the admin API refused outside callers; the node shut down cleanly"

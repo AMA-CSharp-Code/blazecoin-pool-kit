@@ -43,7 +43,9 @@ EOF
 fi
 
 args=(-datadir=/data -printtoconsole=1)
-cli=(blazecoin-cli -datadir=/data -rpcport=55413 "-rpcuser=${RPC_USER}" "-rpcpassword=${RPC_PASSWORD}")
+# blazecoin-cli logs in with the node's cookie file (/data/.cookie, readable only by the node's user), so the RPC
+# password never appears on a command line where other users of the machine could see it in a process list.
+cli=(blazecoin-cli -datadir=/data -rpcport=55413)
 if [ "$NETWORK" = regtest ]; then
   # Listens inside the Docker network for the regtest peer; makes no outgoing connections of its own.
   args+=(-regtest -listen=1 -connect=0 -fallbackfee=0.0001)
