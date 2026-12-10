@@ -7,6 +7,11 @@ Blazecoin is a 2014 scrypt coin running on Bitcoin Core 28, with 30-second block
 block, and post-quantum (ML-DSA-44) addresses on mainnet. If your pool mines Litecoin, it can mine Blazecoin with the
 settings below.
 
+> **Upcoming soft fork at block 4,750,000 (expected early March 2027).** Pools must upgrade to Blazecoin Core
+> **2.2.0** before that block. Nothing else changes for a pool: no coinbase, address or block-template change. 2.2.0
+> is not released yet; it will be announced at least two weeks before the block. What it is:
+> [the fork](docs/blazecoin-specifics.md#soft-fork-at-block-4750000).
+
 > Third-party pools are run by their operators, not by the Blazecoin project. We support **Blazecoin itself** (the
 > node, the chain, these settings); we can't support your pool software or your servers, and a pool listed by us is
 > never "official".
@@ -16,7 +21,7 @@ settings below.
 | | |
 |---|---|
 | Algorithm | scrypt (N=1024, r=1, p=1), same as Litecoin |
-| Node | Blazecoin Core **2.1.5** (`blazecoind`, `blazecoin-cli`) |
+| Node | Blazecoin Core **2.1.6** (`blazecoind`, `blazecoin-cli`); **2.2.0 before block 4,750,000** |
 | RPC port / P2P port | **55413** / **55414** (testnet 55423 / 55424) |
 | Block time | 30 s target, difficulty retargets every block (Phoenix-413, per-block ASERT) |
 | Coinbase maturity | **30** blocks |
@@ -27,7 +32,7 @@ settings below.
 
 ## Read in this order
 
-1. [Node setup](docs/node-setup.md): download, verify, configure, sync.
+1. [Node setup](docs/node-setup.md): download, verify (hashes and their signature), configure, sync.
 2. [Miningcore](docs/miningcore.md): the coin entry and a pool config (**used in production** by a public BLZ pool
    since November 2026).
 3. [Other pool software](docs/other-pool-software.md): NOMP-family and YIIMP settings (**untested**: tell us how it

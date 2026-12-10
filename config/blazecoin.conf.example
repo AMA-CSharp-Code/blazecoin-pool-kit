@@ -1,4 +1,4 @@
-# blazecoin.conf for a pool node (Blazecoin Core 2.1.5)
+# blazecoin.conf for a pool node (Blazecoin Core 2.1.6; 2.2.0 before block 4,750,000)
 # Linux: ~/.blazecoinv2.0/blazecoin.conf    Windows: %LOCALAPPDATA%\BlazecoinV2.0\blazecoin.conf
 
 server=1

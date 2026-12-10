@@ -16,6 +16,24 @@ If you know Litecoin, most of Blazecoin is familiar. These are the points that a
 | **Payout change** | Change from payout transactions goes to a post-quantum address in the pool wallet | Normal; the wallet spends it like any other coin |
 | **No token** | Blazecoin is a coin with its own chain; it has **no token** on any other chain. Fake "Blazecoin" tokens exist | Never list a token contract for BLZ |
 
+## Soft fork at block 4,750,000
+
+Blazecoin has a soft fork at **block 4,750,000**, expected in early March 2027 at the current block rate. From that
+block, three rules every Blazecoin node already applies when relaying transactions become rules of the chain:
+CHECKLOCKTIMEVERIFY (BIP65), strict DER signatures (BIP66) and CHECKSEQUENCEVERIFY with relative lock times
+(BIP68, BIP112, BIP113). One small tightening for post-quantum spends comes with it. It is the groundwork for
+atomic swaps. The full plan: [`ATOMIC_SWAPS.md`](https://github.com/AMA-CSharp-Code/blazecoin-core/blob/main/ATOMIC_SWAPS.md).
+
+What it asks of a pool:
+
+- **Run Blazecoin Core 2.2.0 before block 4,750,000.** Miners are the ones who must upgrade: a block that broke one
+  of these rules after the fork would be rejected by upgraded nodes. 2.2.0 is not released yet; it will be announced
+  on the releases page and to pools at least two weeks before the block.
+- **Nothing else.** BIP34 (height in the coinbase) is not part of it, so the coinbase does not change; addresses and
+  `getblocktemplate` do not change.
+- **Block version.** With these rules active a block must have version 4 or above. Pool software that takes the
+  version from `getblocktemplate` (all common software does) already sends `0x20000000`.
+
 ## Merged mining
 
 Blazecoin can be the **parent** chain in merged mining: the Blazecoin pool merge-mines 27 scrypt coins on the same
