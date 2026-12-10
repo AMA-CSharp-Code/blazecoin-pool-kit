@@ -1,5 +1,6 @@
 {
-  "_readme": "One Blazecoin pool for Miningcore (oliverw/miningcore). Merge this into your cluster config next to the logging, persistence (Postgres) and api sections from Miningcore's own example. Replace every REPLACE_ value. Difficulty figures are starting points: see docs/miningcore.md.",
+  "_readme": "One Blazecoin pool for Miningcore (oliverw/miningcore). Merge this into your cluster config next to the logging, persistence (Postgres) and api sections from Miningcore's own example. Replace every REPLACE_ value. Difficulty figures are starting points: see docs/miningcore.md. The text in your blocks: Miningcore v74 reads it from the TOP-LEVEL paymentProcessing.coinbaseString (a pool-level coinbaseString is ignored there and blocks say Miningcore); some Miningcore forks read it per pool, so the example sets both.",
+  "paymentProcessing": { "enabled": true, "interval": 600, "coinbaseString": "REPLACE_WITH_YOUR_POOL_NAME" },
   "pools": [
     {
       "id": "blz",

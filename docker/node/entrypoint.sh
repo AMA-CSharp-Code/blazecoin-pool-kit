@@ -1,0 +1,80 @@
+#!/bin/bash
+# Starts blazecoind for the pool. Writes blazecoin.conf on the first start (rpcauth from RPC_USER and RPC_PASSWORD,
+# never the password itself), loads or creates the pool wallet, and stops the node cleanly when the container stops.
+# NETWORK=regtest: a private chain for testing the stack. A pool address is made in the wallet and written to
+# /shared/pool-address, and 101 blocks are mined so the chain is out of initial block download.
+set -euo pipefail
+
+: "${NETWORK:=main}"
+
+# regtest-peer: a second regtest node that only connects to the pool's node. Miningcore will not start a pool on a
+# node with no peers, so the regtest test needs one. No wallet, no RPC.
+if [ "$NETWORK" = regtest-peer ]; then
+  exec blazecoind -regtest -datadir=/data -printtoconsole=1 -server=0 -disablewallet -listen=0 -connect=172.29.53.10:55414
+fi
+
+: "${RPC_USER:?set RPC_USER in .env}"
+: "${RPC_PASSWORD:?set RPC_PASSWORD in .env}"
+: "${RPC_ALLOW:=172.29.53.0/24}"
+: "${WALLET:=pool}"
+
+conf=/data/blazecoin.conf
+if [ ! -f "$conf" ]; then
+  salt=$(openssl rand -hex 16)
+  hash=$(printf '%s' "$RPC_PASSWORD" | openssl dgst -sha256 -hmac "$salt" | sed 's/^.*= //')
+  section=""
+  [ "$NETWORK" = regtest ] && section="[regtest]"
+  cat > "$conf" <<EOF
+# Written by the pool kit's node container on its first start. Edit it here; it is not rewritten.
+server=1
+${section}
+rpcbind=0.0.0.0
+rpcallowip=${RPC_ALLOW}
+rpcport=55413
+port=55414
+rpcauth=${RPC_USER}:${salt}\$${hash}
+rpcthreads=8
+rpcworkqueue=64
+wallet=${WALLET}
+EOF
+fi
+
+args=(-datadir=/data -printtoconsole=1)
+cli=(blazecoin-cli -datadir=/data -rpcport=55413 "-rpcuser=${RPC_USER}" "-rpcpassword=${RPC_PASSWORD}")
+if [ "$NETWORK" = regtest ]; then
+  # Listens inside the Docker network for the regtest peer; makes no outgoing connections of its own.
+  args+=(-regtest -listen=1 -connect=0 -fallbackfee=0.0001)
+  cli+=(-regtest)
+fi
+
+stop_node() { "${cli[@]}" stop >/dev/null 2>&1 || true; }
+trap stop_node TERM INT
+
+# The wallet named in the config must exist before the node is told to load it, so the first start
+# creates it with the config's wallet line ignored.
+if [ ! -d "/data/$( [ "$NETWORK" = regtest ] && echo regtest/ )wallets/${WALLET}" ]; then
+  blazecoind "${args[@]}" -nowallet &
+  pid=$!
+  until "${cli[@]}" getblockcount >/dev/null 2>&1; do sleep 1; done
+  "${cli[@]}" createwallet "$WALLET" >/dev/null
+  echo "created wallet ${WALLET}"
+  "${cli[@]}" stop >/dev/null
+  wait "$pid" || true
+fi
+
+blazecoind "${args[@]}" &
+pid=$!
+until "${cli[@]}" getblockcount >/dev/null 2>&1; do
+  kill -0 "$pid" 2>/dev/null || exit 1
+  sleep 1
+done
+
+if [ "$NETWORK" = regtest ] && [ ! -s /shared/pool-address ]; then
+  address=$("${cli[@]}" getnewaddress pool legacy)
+  "${cli[@]}" generatetoaddress 101 "$address" >/dev/null
+  printf '%s' "$address" > /shared/pool-address
+  echo "regtest pool address ${address}, 101 blocks mined"
+fi
+echo "node ready"
+
+wait "$pid"

@@ -25,6 +25,9 @@ config with Miningcore's usual `logging`, `persistence` (Postgres) and `api` sec
 
 - **`address` and every fee address: legacy `B…`.** Miningcore builds a P2PKH coinbase from a Base58 address. Get one
   with `getnewaddress "pool" legacy` (see [node setup](node-setup.md)).
+- **The text in your blocks.** Miningcore v74 takes it from the top-level `paymentProcessing.coinbaseString`, not
+  from the pool; a `coinbaseString` set only on the pool is ignored there, and your blocks say "Miningcore". Some
+  Miningcore forks read it per pool, so the example sets both.
 - **`blockRefreshInterval: 500`.** Blocks come every 30 s on average and difficulty changes every block, so poll
   `getblocktemplate` often. (ZMQ block notifications are untested on Blazecoin; polling is what the production pool
   uses.)

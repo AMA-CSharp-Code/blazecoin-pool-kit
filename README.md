@@ -41,11 +41,14 @@ settings below.
 5. [First-block checklist](docs/first-block-checklist.md): before you open to the public.
 6. [Getting listed](docs/getting-listed.md): explorer links, logo, MiningPoolStats, our Mining page.
 
+**Or in one command:** [Docker](docs/docker.md) runs the node, Miningcore and its database together, built from
+pinned and checked sources, with a test that mines a block on a private chain first.
+
 `config/` holds the files to copy: `blazecoin.conf.example`, `miningcore-coin.json`, `miningcore-pool.example.json`.
 
 ## Coming next
 
-A one-command Docker setup (node + Miningcore + Postgres) and a guide to **merged mining with BLZ as the parent chain**,
+A node check script, and a guide to **merged mining with BLZ as the parent chain**,
 the way the Blazecoin pool merge-mines 27 scrypt coins on the same hash.
 
 ## Contact

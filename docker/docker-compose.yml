@@ -1,0 +1,117 @@
+# A Blazecoin pool in one command: the node, Miningcore and its database.
+#   cp .env.example .env      (then edit .env)
+#   docker compose up -d --build
+# Only the stratum ports are published to the outside, plus P2P for the node. RPC never leaves the internal
+# network, and Miningcore's API is published on this machine only (127.0.0.1:4000).
+# See docs/docker.md for the regtest test, moving to mainnet, backups and upgrades.
+
+name: blazecoin-pool
+
+services:
+  node:
+    build: ./node
+    image: blazecoin-pool-kit/node:2.1.6
+    restart: unless-stopped
+    stop_grace_period: 3m          # the node must flush its database; never cut this short
+    environment:
+      NETWORK: ${NETWORK:-main}
+      RPC_USER: ${RPC_USER}
+      RPC_PASSWORD: ${RPC_PASSWORD}
+    volumes:
+      - node-data:/data
+      - shared:/shared
+    ports:
+      - "${P2P_PUBLISH:-55414}:55414"
+    networks:
+      pool:
+        ipv4_address: 172.29.53.10
+
+  db:
+    build:
+      context: ..
+      dockerfile: docker/miningcore/Dockerfile
+      target: db
+    image: blazecoin-pool-kit/db:mc-v74
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: miningcore
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: miningcore
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U miningcore -d miningcore"]
+      interval: 5s
+      retries: 30
+    networks: [pool]
+
+  miningcore:
+    build:
+      context: ..
+      dockerfile: docker/miningcore/Dockerfile
+      target: miningcore
+    image: blazecoin-pool-kit/miningcore:v74
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      node:
+        condition: service_started
+    environment:
+      NETWORK: ${NETWORK:-main}
+      RPC_USER: ${RPC_USER}
+      RPC_PASSWORD: ${RPC_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD}
+      POOL_ADDRESS: ${POOL_ADDRESS:-}
+      FEE_ADDRESS: ${FEE_ADDRESS:-}
+      FEE_PERCENT: ${FEE_PERCENT:-1.0}
+      POOL_NAME: ${POOL_NAME:-Blazecoin pool}
+      PAYMENTS: ${PAYMENTS:-true}
+      MINIMUM_PAYMENT: ${MINIMUM_PAYMENT:-10}
+      SMALL_DIFF: ${SMALL_DIFF:-256}
+      SMALL_MIN_DIFF: ${SMALL_MIN_DIFF:-64}
+    volumes:
+      - miningcore-data:/app/data
+      - shared:/shared:ro
+    ports:
+      - "3032:3032"
+      - "3033:3033"
+      - "127.0.0.1:4000:4000"
+    networks: [pool]
+
+  # Regtest test only: docker compose --profile regtest up (see docs/docker.md).
+  # A second node for the pool's node to connect to (Miningcore waits for at least one peer).
+  peer:
+    profiles: [regtest]
+    image: blazecoin-pool-kit/node:2.1.6
+    depends_on: [node]
+    environment:
+      NETWORK: regtest-peer
+    networks: [pool]
+
+  miner:
+    profiles: [regtest]
+    build: ./miner
+    image: blazecoin-pool-kit/miner:cpuminer-2.5.1
+    depends_on: [miningcore]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        until [ -s /shared/pool-address ]; do sleep 2; done;
+        sleep 20;
+        exec minerd -a scrypt -t 1 -o stratum+tcp://miningcore:3032 -u "$$(cat /shared/pool-address).test" -p x
+    volumes:
+      - shared:/shared:ro
+    networks: [pool]
+
+volumes:
+  node-data:
+  db-data:
+  miningcore-data:
+  shared:
+
+networks:
+  pool:
+    ipam:
+      config:
+        - subnet: 172.29.53.0/24

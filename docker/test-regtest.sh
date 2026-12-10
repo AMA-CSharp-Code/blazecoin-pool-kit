@@ -1,0 +1,60 @@
+#!/bin/bash
+# The kit's own test: brings the whole stack up on a private regtest chain, lets a CPU miner mine through the
+# stratum port, and passes when Miningcore has recorded a block that the node has in its chain, paying the pool
+# address. Then takes everything down again, volumes included. Run it from the docker/ folder.
+set -euo pipefail
+py=$(command -v python3 || command -v python)
+# Git Bash on Windows would turn container paths such as /shared into Windows paths.
+export MSYS_NO_PATHCONV=1
+cd "$(dirname "$0")"
+
+project=blazecoin-pool-test
+compose=(docker compose -p "$project" --env-file .env.regtest-test --profile regtest)
+cleanup() { "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; rm -f .env.regtest-test; }
+trap cleanup EXIT
+
+cat > .env.regtest-test <<EOF
+NETWORK=regtest
+RPC_USER=testrpc
+RPC_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+DB_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+POOL_ADDRESS=
+POOL_NAME=pool-kit-regtest
+PAYMENTS=false
+SMALL_DIFF=0.001
+SMALL_MIN_DIFF=0.0001
+P2P_PUBLISH=127.0.0.1:
+EOF
+
+echo "== building and starting (regtest)"
+"${compose[@]}" up -d --build
+
+echo "== waiting for Miningcore to record a block (up to 10 minutes)"
+api=http://127.0.0.1:4000/api/pools/blz/blocks
+for i in $(seq 1 120); do
+  blocks=$(curl -fsS "$api" 2>/dev/null || echo '[]')
+  height=$(printf '%s' "$blocks" | "$py" -c 'import sys,json; b=json.load(sys.stdin); print(b[0]["blockHeight"] if b else "")' 2>/dev/null || true)
+  [ -n "$height" ] && break
+  sleep 5
+done
+[ -n "${height:-}" ] || { echo "FAIL: no block recorded"; "${compose[@]}" logs --tail 60 miningcore node miner; exit 1; }
+echo "Miningcore recorded block ${height}"
+
+cli=("${compose[@]}" exec -T node blazecoin-cli -regtest -datadir=/data -rpcport=55413)
+creds=(-rpcuser=testrpc "-rpcpassword=$(grep ^RPC_PASSWORD .env.regtest-test | cut -d= -f2)")
+address=$("${compose[@]}" exec -T node cat /shared/pool-address)
+hash=$("${cli[@]}" "${creds[@]}" getblockhash "$height")
+paid=$("${cli[@]}" "${creds[@]}" getblock "$hash" 2 | "$py" -c '
+import sys, json
+b = json.load(sys.stdin)
+cb = b["tx"][0]
+print(" ".join(o["scriptPubKey"].get("address", "") for o in cb["vout"]))')
+coinbase_text=$("${cli[@]}" "${creds[@]}" getblock "$hash" 2 | "$py" -c '
+import sys, json
+raw = bytes.fromhex(json.load(sys.stdin)["tx"][0]["vin"][0]["coinbase"])
+print("".join(chr(c) if 32 <= c < 127 else "." for c in raw))')
+
+case " $paid " in *" $address "*) ;; *) echo "FAIL: block ${height} does not pay the pool address ${address} (pays: ${paid})"; exit 1 ;; esac
+case "$coinbase_text" in *pool-kit-regtest*) ;; *) echo "FAIL: block ${height} does not carry the pool name"; exit 1 ;; esac
+
+echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}"
