@@ -19,7 +19,10 @@
     }
   },
   "paymentProcessing": { "enabled": ${PAYMENTS}, "interval": 600, "shareRecoveryFile": "/app/data/recovered-shares.txt", "coinbaseString": "${POOL_NAME}" },
-  "api": { "enabled": true, "listenAddress": "0.0.0.0", "port": 4000 },
+  "api": {
+    "enabled": true, "listenAddress": "0.0.0.0", "port": 4000,
+    "rateLimiting": { "rules": [ { "endpoint": "*", "period": "1s", "limit": 30 } ] }
+  },
   "pools": [
     {
       "id": "blz",

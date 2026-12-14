@@ -2,9 +2,15 @@
 # archived; this is the version the Blazecoin settings in this kit were written against. The kit's coin entry
 # (config/miningcore-coin.json) is added to Miningcore's coins.json at build time.
 # Build context: the repository root (see docker-compose.yml).
+#
+# .NET: Miningcore v74 targets .NET 6, which has had no security fixes since November 2024, and its stratum port
+# faces the internet. It is built here with the .NET 8 SDK and RUN on the .NET 8 runtime (DOTNET_ROLL_FORWARD=Major
+# lets an application built for 6 start on 8). The kit's regtest test is what proves that it works: it mines a
+# block through the stratum port on this image. Base images are pinned by digest, as Postgres is; a newer digest
+# is a deliberate edit followed by that test.
 ARG MININGCORE_COMMIT=171a262a3f7861bbb54178d385806b9afebcb0af
 
-FROM mcr.microsoft.com/dotnet/sdk:6.0-jammy AS source
+FROM mcr.microsoft.com/dotnet/sdk:8.0-jammy@sha256:5ed7382e3590cc1d320860f6230961b9c4d654eb7b9392f5b82038b3fd8aa780 AS source
 ARG MININGCORE_COMMIT
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
@@ -40,7 +46,9 @@ RUN dotnet publish -c Release --framework net6.0 -o /app -p:DisableGitVersionTas
 FROM postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37 AS db
 COPY --from=source /src/src/Miningcore/Persistence/Postgres/Scripts/createdb.sql /docker-entrypoint-initdb.d/10-miningcore.sql
 
-FROM mcr.microsoft.com/dotnet/aspnet:6.0-jammy AS miningcore
+FROM mcr.microsoft.com/dotnet/aspnet:8.0-jammy@sha256:5cd87b27e31ced7711a98c90d2f445ef594b8387ffe8616fe513c9f2ddd66dd0 AS miningcore
+# Built for .NET 6, run on .NET 8 (see the top of this file).
+ENV DOTNET_ROLL_FORWARD=Major
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libzmq5 libsodium23 gettext-base curl \
  && rm -rf /var/lib/apt/lists/* \

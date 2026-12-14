@@ -1,7 +1,7 @@
 # A CPU miner for the regtest test only: pooler's cpuminer (minerd), pinned to its last release (v2.5.1) by
 # full commit id. It speaks stratum and scrypt (N=1024, r=1), so it can find a block on a regtest chain.
 # Never needed on mainnet.
-FROM debian:bookworm-slim AS build
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS build
 ARG CPUMINER_COMMIT=8da0556cec32819d967734527a8e0f1d8efb0671
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git build-essential automake autoconf pkg-config \
@@ -15,7 +15,7 @@ RUN git init -q . \
  && test "$(git rev-parse HEAD)" = "${CPUMINER_COMMIT}" \
  && ./autogen.sh && ./configure CFLAGS="-O2" && make -j"$(nproc)"
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libcurl4 libjansson4 \
  && rm -rf /var/lib/apt/lists/* \

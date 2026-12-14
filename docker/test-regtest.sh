@@ -56,11 +56,17 @@ print("".join(chr(c) if 32 <= c < 127 else "." for c in raw))')
 case " $paid " in *" $address "*) ;; *) echo "FAIL: block ${height} does not pay the pool address ${address} (pays: ${paid})"; exit 1 ;; esac
 case "$coinbase_text" in *pool-kit-regtest*) ;; *) echo "FAIL: block ${height} does not carry the pool name"; exit 1 ;; esac
 
+# The API's rate limit is the kit's (30 a second), not Miningcore's default of 5: twelve requests at once must all be
+# answered. Behind Docker they all arrive from one address, so 5 would turn some of them away with 429.
+burst=$(for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' "http://127.0.0.1:4000/api/pools" & done; wait)
+case "$burst" in *429*) echo "FAIL: the API turned away part of a burst of 12 requests (${burst}): the rate limit in config.template.json is not in force"; exit 1 ;; esac
+sleep 1.2
+
 # Miningcore's admin API and metrics must refuse a caller from outside its container in any spelling of the path.
 # (The API is published on 127.0.0.1, but Docker hands the request on from the network's gateway, not loopback.)
 for path in /api/admin/stats/gc /API/ADMIN/stats/gc /Api/Admin/stats/gc //api/admin/stats/gc /api//admin/stats/gc \
             /api/%61dmin/stats/gc /metrics /METRICS; do
-  sleep 1.2   # stay under the API's 5 requests a second, or the answer is 429 instead
+  sleep 1.2   # one request a second: well inside the API's rate limit, so the answer is never 429
   code=$(curl -s -w '
 %{http_code}' --path-as-is "http://127.0.0.1:4000${path}" | tail -n 1)
   case "$code" in 403|404) ;; *) echo "FAIL: ${path} answered ${code}; the admin API must refuse it"; exit 1 ;; esac

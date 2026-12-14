@@ -9,7 +9,7 @@ The kit publishes build files, not images: everything is built on your machine f
 | Container | What it is | Built from |
 |---|---|---|
 | `node` | Blazecoin Core 2.2.0 | the official Linux release; its `SHA256SUMS` must carry a good signature from the Blazecoin release key, and the archive must match it |
-| `miningcore` | Miningcore v74 with the Blazecoin coin entry | `oliverw/miningcore` at commit `171a262a3f7861bbb54178d385806b9afebcb0af` (its last release; the project is archived) |
+| `miningcore` | Miningcore v74 with the Blazecoin coin entry, run on .NET 8 | `oliverw/miningcore` at commit `171a262a3f7861bbb54178d385806b9afebcb0af` (its last release; the project is archived). It targets .NET 6, which has had no security fixes since November 2024, so it is built with the .NET 8 SDK and run on the .NET 8 runtime; the regtest test below is what shows it works there |
 | `db` | Postgres 16 with Miningcore's tables | the official image, pinned by digest, plus Miningcore's own `createdb.sql` from the same commit |
 | `peer` | a second Blazecoin node, for the regtest test only (Miningcore will not open a pool until its node has a peer) | the same node image |
 | `miner` | a CPU miner, for the regtest test only | `pooler/cpuminer` v2.5.1, pinned by commit |
@@ -30,7 +30,19 @@ It builds everything, starts the stack on a private regtest chain, lets the CPU 
 passes when Miningcore has recorded a block that the node has in its chain, paying the pool address and carrying the
 pool name. Then it removes everything it made, including its volumes. The first run builds Miningcore and takes a
 while; later runs take a few minutes. It needs `bash`, `curl` and Python 3 on the machine running it, and ports
-3032, 3033 and 4000 free. Last passed: 2026-12-10, Docker 29.5 on Windows (Docker Desktop).
+3032, 3033 and 4000 free. Last passed: 2026-12-14, Docker 29.5 on Windows (Docker Desktop), node 2.2.0,
+Miningcore on .NET 8.0.34.
+
+**How the containers are held down.** Every base image is pinned by digest, so a rebuild next month uses the same
+bytes as the test did; moving to a newer one is an edit to a `FROM` line followed by the regtest test. Every
+container drops all Linux capabilities and cannot gain privileges, and the node, Miningcore and the test miner run
+as their own unprivileged users. Postgres alone gets back the five capabilities its start-up needs.
+
+**The API's rate limit.** Miningcore limits its API per caller address. Behind Docker every request reaches it from
+the network's gateway, so all callers share one allowance: it is set to 30 requests a second in
+`docker/miningcore/config.template.json` (Miningcore's default is 5, which one page of a pool site can use up). It
+is not a per-visitor limit. If you publish the API, put a web server in front of it that limits each visitor
+itself.
 
 ## 2. Run it on mainnet
 

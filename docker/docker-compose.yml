@@ -4,6 +4,9 @@
 # Only the stratum ports are published to the outside, plus P2P for the node. RPC never leaves the internal
 # network, and Miningcore's API is published on this machine only (127.0.0.1:4000).
 # See docs/docker.md for the regtest test, moving to mainnet, backups and upgrades.
+#
+# Every container runs with no Linux capabilities and cannot gain privileges; the node, Miningcore and the test
+# miner run as their own unprivileged users. Postgres alone gets the five capabilities its start-up needs.
 
 name: blazecoin-pool
 
@@ -12,6 +15,8 @@ services:
     build: ./node
     image: blazecoin-pool-kit/node:2.2.0
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     stop_grace_period: 3m          # the node must flush its database; never cut this short
     environment:
       NETWORK: ${NETWORK:-main}
@@ -33,6 +38,11 @@ services:
       target: db
     image: blazecoin-pool-kit/db:mc-v74
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Postgres starts as root to take ownership of its data folder, then drops to its own user: it needs these five
+    # and no others.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     stop_grace_period: 1m          # let Postgres finish its shutdown checkpoint
     environment:
       POSTGRES_USER: miningcore
@@ -53,6 +63,8 @@ services:
       target: miningcore
     image: blazecoin-pool-kit/miningcore:v74
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     stop_grace_period: 1m          # let Miningcore store the shares it still holds
     depends_on:
       db:
@@ -87,6 +99,8 @@ services:
     profiles: [regtest]
     image: blazecoin-pool-kit/node:2.2.0
     depends_on: [node]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     environment:
       NETWORK: regtest-peer
     networks: [pool]
@@ -96,6 +110,8 @@ services:
     build: ./miner
     image: blazecoin-pool-kit/miner:cpuminer-2.5.1
     depends_on: [miningcore]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
