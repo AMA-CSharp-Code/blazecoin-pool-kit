@@ -2,7 +2,7 @@
 
 The `docker/` folder runs a complete Blazecoin pool on one machine: the Blazecoin node, Miningcore and its
 database. It is the same Miningcore set-up as [Miningcore](miningcore.md), packaged. It is for a pool that mines
-Blazecoin alone; it does not do merged mining.
+Blazecoin alone; [merged mining](merged-mining.md) is a second compose file added on top.
 
 The kit publishes build files, not images: everything is built on your machine from pinned, checked sources.
 
@@ -108,7 +108,7 @@ block 4,750,000**, which this kit builds from now on: see [the soft fork](blazec
 
 ## What this does not do
 
-- Merged mining. Standard Miningcore cannot be a merged-mining parent.
+- Merged mining, by itself. It is a second compose file on top of this one: see [merged mining](merged-mining.md).
 - TLS, a web front end, or a firewall in front of the stratum ports: put those in front as you would for any pool.
   If a web front end makes Miningcore's API public, pass on only `/api/pools` and keep `/api/admin` and `/metrics`
   private, in any spelling (the kit's Miningcore refuses them from outside, and `test-regtest.sh` checks that).

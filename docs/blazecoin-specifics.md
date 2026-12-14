@@ -42,5 +42,5 @@ What it asks of a pool:
 ## Merged mining
 
 Blazecoin can be the **parent** chain in merged mining: the Blazecoin pool merge-mines 27 scrypt coins on the same
-hash. Standard Miningcore does not do merged mining out of the box; a guide for BLZ as the parent is planned for this
-kit. A pool that mines BLZ alone needs none of it.
+hash. Standard Miningcore does not do merged mining by itself; this kit adds it with a proxy between Miningcore and
+the node: see [merged mining](merged-mining.md). A pool that mines BLZ alone needs none of it.

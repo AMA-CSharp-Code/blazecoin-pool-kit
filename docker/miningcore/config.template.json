@@ -48,7 +48,7 @@
           "varDiff": { "minDiff": 16384, "maxDiff": 8388608, "targetTime": 15, "retargetTime": 90, "variancePercent": 30 }
         }
       },
-      "daemons": [ { "host": "node", "port": 55413, "user": "${RPC_USER}", "password": "${RPC_PASSWORD}" } ],
+      "daemons": [ { "host": "${NODE_RPC_HOST}", "port": 55413, "user": "${RPC_USER}", "password": "${RPC_PASSWORD}" } ],
       "paymentProcessing": {
         "enabled": ${PAYMENTS},
         "minimumPayment": ${MINIMUM_PAYMENT},

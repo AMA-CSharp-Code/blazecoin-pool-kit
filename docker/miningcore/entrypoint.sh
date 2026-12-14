@@ -14,6 +14,8 @@ set -euo pipefail
 : "${SMALL_DIFF:=256}"
 : "${SMALL_MIN_DIFF:=64}"
 : "${POOL_ADDRESS:=}"
+# The Blazecoin node, or the merged-mining proxy in front of it (docker-compose.merged.yml sets this).
+: "${NODE_RPC_HOST:=node}"
 
 if [ -z "$POOL_ADDRESS" ] && [ "$NETWORK" = regtest ]; then
   echo "waiting for the node's regtest pool address"
@@ -27,7 +29,7 @@ case "$POOL_ADDRESS" in
   BQ*) echo "POOL_ADDRESS must be a legacy B... address: Miningcore cannot pay a coinbase to a BQ... post-quantum address"; exit 1 ;;
 esac
 
-export POOL_ADDRESS FEE_ADDRESS POOL_NAME FEE_PERCENT PAYMENTS MINIMUM_PAYMENT SMALL_DIFF SMALL_MIN_DIFF RPC_USER RPC_PASSWORD DB_PASSWORD
+export NODE_RPC_HOST POOL_ADDRESS FEE_ADDRESS POOL_NAME FEE_PERCENT PAYMENTS MINIMUM_PAYMENT SMALL_DIFF SMALL_MIN_DIFF RPC_USER RPC_PASSWORD DB_PASSWORD
 mkdir -p /app/data
 envsubst < /app/config.template.json > /app/data/config.json
 echo "pool address ${POOL_ADDRESS}, payments ${PAYMENTS}"

@@ -1,0 +1,11 @@
+{
+  "chains": [
+    {
+      "name": "DOGE",
+      "rpcUrl": "http://auxnode-dogecoin:22555",
+      "rpcUser": "auxrpc",
+      "rpcPasswordEnv": "AUX_RPC_PASSWORD",
+      "payoutAddressFile": "/shared/aux-dogecoin-address"
+    }
+  ]
+}

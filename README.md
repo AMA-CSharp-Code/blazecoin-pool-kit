@@ -44,12 +44,16 @@ settings below.
 **Or in one command:** [Docker](docs/docker.md) runs the node, Miningcore and its database together, built from
 pinned and checked sources, with a test that mines a block on a private chain first.
 
+**Merged mining:** [Blazecoin as the parent chain](docs/merged-mining.md). A small proxy between Miningcore and the
+node lets the pool's Blazecoin work also win blocks on other scrypt chains (Dogecoin is the worked example), with
+Miningcore unchanged. Read what it does and does not do before you use it: it does not share the merged coins
+among miners.
+
 `config/` holds the files to copy: `blazecoin.conf.example`, `miningcore-coin.json`, `miningcore-pool.example.json`.
 
 ## Coming next
 
-A node check script, and a guide to **merged mining with BLZ as the parent chain**,
-the way the Blazecoin pool merge-mines 27 scrypt coins on the same hash.
+A node check script.
 
 ## Contact
 

@@ -1,0 +1,57 @@
+# Merged mining, added on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.merged.yml up -d --build
+# It puts the merged-mining proxy between Miningcore and the Blazecoin node, and starts one merged chain's node
+# (Dogecoin, as the example). Miningcore itself is unchanged. Read docs/merged-mining.md first: it says what this
+# does, what it does not do (it does not share the merged coins among miners), and how to add other chains.
+
+services:
+  miningcore:
+    environment:
+      NODE_RPC_HOST: mmproxy
+    depends_on:
+      mmproxy:
+        condition: service_started
+
+  mmproxy:
+    build: ./mmproxy
+    image: blazecoin-pool-kit/mmproxy:1
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    stop_grace_period: 20s
+    depends_on:
+      node:
+        condition: service_started
+    environment:
+      MM_NODE_URL: http://node:55413
+      MM_CHAINS_FILE: /config/aux-chains.json
+      MM_WAIT_FOR_FILE: ${MM_WAIT_FOR_FILE:-}
+      AUX_RPC_PASSWORD: ${AUX_RPC_PASSWORD}
+    volumes:
+      - mmproxy-data:/data
+      - ${AUX_CHAINS_FILE:-./aux-chains.json}:/config/aux-chains.json:ro
+      - shared:/shared:ro
+    networks: [pool]
+
+  auxnode-dogecoin:
+    build: ./auxnode-dogecoin
+    image: blazecoin-pool-kit/dogecoin:1.14.9
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    stop_grace_period: 3m          # the node must flush its database; never cut this short
+    environment:
+      NETWORK: ${NETWORK:-main}
+      AUX_RPC_USER: auxrpc
+      AUX_RPC_PASSWORD: ${AUX_RPC_PASSWORD}
+    volumes:
+      - dogecoin-data:/data
+      - shared:/shared
+    ports:
+      - "${DOGE_P2P_PUBLISH:-22556}:22556"
+    networks: [pool]
+
+volumes:
+  mmproxy-data:
+  dogecoin-data:
