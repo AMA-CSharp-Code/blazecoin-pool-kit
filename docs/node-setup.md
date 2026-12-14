@@ -2,16 +2,17 @@
 
 ## 1. Download and verify
 
-Blazecoin Core **2.1.6**, from the official releases:
+Blazecoin Core **2.2.0**, from the official releases:
 https://github.com/AMA-CSharp-Code/blazecoin-core/releases
 
-- Linux: `Blazecoin-Core-V2.1.6-linux-x86_64.tar.gz` (`blazecoind`, `blazecoin-cli`). Needs glibc 2.35 or later
+- Linux: `Blazecoin-Core-V2.2.0-linux-x86_64.tar.gz` (`blazecoind`, `blazecoin-cli`). Needs glibc 2.35 or later
   (Ubuntu 22.04+, Debian 12+).
-- Windows: `Blazecoin-Core-V2.1.6-windows-x64.zip`.
-- macOS: `Blazecoin-Core-V2.1.6-macos-universal.tar.gz` (Apple Silicon and Intel).
+- Windows: `Blazecoin-Core-V2.2.0-windows-x64.zip`.
+- macOS: `Blazecoin-Core-V2.2.0-macos-universal.tar.gz` (Apple Silicon and Intel).
 
-**Before block 4,750,000 every pool must run 2.2.0** (see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000)).
-2.2.0 is not released yet; until it is, 2.1.6 is the version to run.
+**Before block 4,750,000 every pool must run 2.2.0 or later** (see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000)).
+Upgrading from 2.1.6 is a binary swap and a restart, on the same data. From 2.2.0 the node's pid file is called
+`blazecoind.pid` (it was `bitcoind.pid`).
 
 Each release carries `SHA256SUMS` and its signature, `SHA256SUMS.asc`, made with the Blazecoin release key. Check
 both before running anything. The key and its fingerprint are in the node repository, under
@@ -22,8 +23,8 @@ curl -LO https://raw.githubusercontent.com/AMA-CSharp-Code/blazecoin-core/main/c
 gpg --import blazecoin-release-signing-public.asc
 gpg --verify SHA256SUMS.asc SHA256SUMS      # "Good signature", fingerprint D917 DA4A D9EA 8B1A C026  CA44 6915 9512 7A77 ACDD
 sha256sum -c SHA256SUMS --ignore-missing    # "OK" for the archive you downloaded
-tar xzf Blazecoin-Core-V2.1.6-linux-x86_64.tar.gz
-sudo install -m 0755 blazecoin-2.1.6/blazecoind blazecoin-2.1.6/blazecoin-cli /usr/local/bin/
+tar xzf Blazecoin-Core-V2.2.0-linux-x86_64.tar.gz
+sudo install -m 0755 blazecoin-2.2.0/blazecoind blazecoin-2.2.0/blazecoin-cli /usr/local/bin/
 ```
 
 `gpg` will say the key is not certified with a trusted signature: that only means you have not told your own `gpg`
@@ -54,7 +55,7 @@ your node relays blocks quickly.
 ```bash
 blazecoind -daemon
 blazecoin-cli getblockchaininfo     # "blocks" climbs to "headers"; "initialblockdownload": false when done
-blazecoin-cli getnetworkinfo        # "subversion" shows 2.1.6, and "connections" is above zero
+blazecoin-cli getnetworkinfo        # "subversion" shows 2.2.0, and "connections" is above zero
 ```
 
 The node finds peers through its built-in seeds. Wait for `initialblockdownload: false` before pointing a pool at it.

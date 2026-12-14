@@ -4,8 +4,8 @@ Before you announce the pool.
 
 **Node**
 - [ ] `blazecoin-cli getblockchaininfo`: `initialblockdownload` is `false` and `blocks` equals `headers`.
-- [ ] `blazecoin-cli getnetworkinfo`: version 2.1.6 or later, more than a few connections. Before block 4,750,000
-      it must be **2.2.0 or later** (see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000)).
+- [ ] `blazecoin-cli getnetworkinfo`: version **2.2.0 or later**, more than a few connections. Block 4,750,000
+      needs it (see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000)).
 - [ ] RPC is not reachable from the internet (try the port from outside: it must not answer).
 - [ ] `blazecoin-cli getblocktemplate '{"rules":["segwit"]}'` returns a template with a `coinbasevalue` near 25.8125 BLZ
       (2,581,250,000 satoshis plus fees).

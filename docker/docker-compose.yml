@@ -10,7 +10,7 @@ name: blazecoin-pool
 services:
   node:
     build: ./node
-    image: blazecoin-pool-kit/node:2.1.6
+    image: blazecoin-pool-kit/node:2.2.0
     restart: unless-stopped
     stop_grace_period: 3m          # the node must flush its database; never cut this short
     environment:
@@ -85,7 +85,7 @@ services:
   # A second node for the pool's node to connect to (Miningcore waits for at least one peer).
   peer:
     profiles: [regtest]
-    image: blazecoin-pool-kit/node:2.1.6
+    image: blazecoin-pool-kit/node:2.2.0
     depends_on: [node]
     environment:
       NETWORK: regtest-peer

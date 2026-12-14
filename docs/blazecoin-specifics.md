@@ -27,8 +27,13 @@ atomic swaps. The full plan: [`ATOMIC_SWAPS.md`](https://github.com/AMA-CSharp-C
 What it asks of a pool:
 
 - **Run Blazecoin Core 2.2.0 before block 4,750,000.** Miners are the ones who must upgrade: a block that broke one
-  of these rules after the fork would be rejected by upgraded nodes. 2.2.0 is not released yet; it will be announced
-  on the releases page and to pools at least two weeks before the block.
+  of these rules after the fork would be rejected by upgraded nodes. 2.2.0 is on the
+  [releases page](https://github.com/AMA-CSharp-Code/blazecoin-core/releases) (released 14 December 2026). Upgrading
+  is a binary swap and a restart: see [node setup](node-setup.md).
+- **Check it took.** `blazecoin-cli getdeploymentinfo` lists `bip65`, `bip66`, `csv` and `pqminimal` with
+  `"height": 4750000`.
+- **The pid file has a new name.** From 2.2.0 the node writes `blazecoind.pid` (it was `bitcoind.pid`). If a script
+  or service file of yours watches the pid file, change the name.
 - **Nothing else.** BIP34 (height in the coinbase) is not part of it, so the coinbase does not change; addresses and
   `getblocktemplate` do not change.
 - **Block version.** With these rules active a block must have version 4 or above. Pool software that takes the

@@ -8,7 +8,7 @@ The kit publishes build files, not images: everything is built on your machine f
 
 | Container | What it is | Built from |
 |---|---|---|
-| `node` | Blazecoin Core 2.1.6 | the official Linux release; its `SHA256SUMS` must carry a good signature from the Blazecoin release key, and the archive must match it |
+| `node` | Blazecoin Core 2.2.0 | the official Linux release; its `SHA256SUMS` must carry a good signature from the Blazecoin release key, and the archive must match it |
 | `miningcore` | Miningcore v74 with the Blazecoin coin entry | `oliverw/miningcore` at commit `171a262a3f7861bbb54178d385806b9afebcb0af` (its last release; the project is archived) |
 | `db` | Postgres 16 with Miningcore's tables | the official image, pinned by digest, plus Miningcore's own `createdb.sql` from the same commit |
 | `peer` | a second Blazecoin node, for the regtest test only (Miningcore will not open a pool until its node has a peer) | the same node image |
@@ -92,7 +92,7 @@ docker compose up -d node
 ```
 
 The node stops cleanly (it is given three minutes) and starts on the same data. Every pool must run **2.2.0 before
-block 4,750,000**: see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000).
+block 4,750,000**, which this kit builds from now on: see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000).
 
 ## What this does not do
 

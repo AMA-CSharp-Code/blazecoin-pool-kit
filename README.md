@@ -9,7 +9,7 @@ settings below.
 
 > **Upcoming soft fork at block 4,750,000 (expected early March 2027).** Pools must upgrade to Blazecoin Core
 > **2.2.0** before that block. Nothing else changes for a pool: no coinbase, address or block-template change. 2.2.0
-> is not released yet; it will be announced at least two weeks before the block. What it is:
+> is out: [releases](https://github.com/AMA-CSharp-Code/blazecoin-core/releases). What it is:
 > [the fork](docs/blazecoin-specifics.md#soft-fork-at-block-4750000).
 
 > Third-party pools are run by their operators, not by the Blazecoin project. We support **Blazecoin itself** (the
@@ -21,7 +21,7 @@ settings below.
 | | |
 |---|---|
 | Algorithm | scrypt (N=1024, r=1, p=1), same as Litecoin |
-| Node | Blazecoin Core **2.1.6** (`blazecoind`, `blazecoin-cli`); **2.2.0 before block 4,750,000** |
+| Node | Blazecoin Core **2.2.0** (`blazecoind`, `blazecoin-cli`); required before block 4,750,000 |
 | RPC port / P2P port | **55413** / **55414** (testnet 55423 / 55424) |
 | Block time | 30 s target, difficulty retargets every block (Phoenix-413, per-block ASERT) |
 | Coinbase maturity | **30** blocks |
