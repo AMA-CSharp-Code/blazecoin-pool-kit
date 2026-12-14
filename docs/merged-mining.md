@@ -24,7 +24,7 @@ miners ── stratum ──> Miningcore ── RPC ──> mmproxy ── RPC �
 - Each proof is written to a journal on disk before it is handed in, and the answer after. A proxy that dies in
   between hands the proof in again when it starts (within ten minutes; after that the block is stale anyway).
 
-The proxy is about 600 lines of Python using only the standard library. Its unit tests run when the image is
+The proxy is about 1,000 lines of Python using only the standard library. Its unit tests run when the image is
 built: there is no image unless they pass.
 
 ## What it does and does not do
