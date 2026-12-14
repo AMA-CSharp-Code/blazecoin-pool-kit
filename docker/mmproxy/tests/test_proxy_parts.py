@@ -103,6 +103,27 @@ class Journals(TempDir):
         self.assertEqual([r["id"] for r in Journal.read(self.path)], ["DOGE:aa"])
         self.assertEqual(Journal.read(os.path.join(self._tmp.name, "nothing-here")), [])
 
+    def test_a_journal_past_its_size_is_put_aside_at_start_up_after_its_unanswered_proofs_are_read(self):
+        j = Journal(self.path)
+        j.found("DOGE:aa:p", "DOGE", "aa", "beef" * 200, "p", 7)
+        j.close()
+        pending = Journal.unanswered(self.path, 600)   # read first, as the proxy does at start-up
+        Journal(self.path, max_bytes=100).close()
+        self.assertEqual([r["id"] for r in pending], ["DOGE:aa:p"])
+        self.assertEqual(Journal.read(self.path), [])
+        self.assertEqual([r["id"] for r in Journal.read(self.path + ".1")], ["DOGE:aa:p"])
+        Journal(self.path, max_bytes=100).close()      # under the size: left where it is
+        self.assertTrue(os.path.exists(self.path + ".1"))
+
+    def test_an_answer_is_written_as_one_line_whatever_the_node_said(self):
+        j = Journal(self.path)
+        j.found("DOGE:aa:p", "DOGE", "aa", "beef", "p", 7)
+        j.outcome("DOGE:aa:p", "rejected", "first line\nsecond line\r\n\tthird")
+        j.close()
+        records = Journal.read(self.path)
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[1]["detail"], "first line second line third")
+
     def test_the_journal_file_is_for_its_owner(self):
         Journal(self.path).close()
         if os.name == "posix":
@@ -172,6 +193,23 @@ class Merging(TempDir):
             self.assertEqual(miner.on_parent_block(junk), [])
         self.assertEqual(doge.submitted, [])
         self.assertEqual(Journal.read(self.path), [])
+
+    def test_a_proxy_that_dies_while_handing_a_proof_in_has_it_on_disk_and_hands_it_in_at_the_next_start(self):
+        class Dies:
+            def submit(self, hash_display, proof_hex):
+                raise KeyboardInterrupt  # the process is gone at this point
+
+        s, miner = self.miner([work("DOGE", 98, 1)], {"DOGE": Dies()})
+        raw = helpers.mined_block(b"\x2c" + s.commitment, EASY)
+        with self.assertRaises(KeyboardInterrupt):
+            miner.on_parent_block(raw)
+
+        pending = Journal.unanswered(self.path, 600)
+        self.assertEqual(len(pending), 1)
+        doge = FakeChain()
+        MergedMiner(self.history, {"DOGE": doge}, self.journal).resubmit(pending)
+        self.assertEqual(doge.submitted, [(pending[0]["hash"], pending[0]["proof"])])
+        self.assertEqual(Journal.unanswered(self.path, 600), [])
 
     def test_a_second_block_found_on_merged_work_already_won_is_not_handed_in_or_written_down_as_a_win(self):
         doge = FakeChain()  # like a real node, it would say yes to a second proof of a block it holds
@@ -257,6 +295,41 @@ class Nodes(unittest.TestCase):
         self.assertEqual(node.calls, [("createauxblock", ["nAddress"])])
         self.assertTrue(node.headers[0]["Authorization"].startswith("Basic "))
 
+    def test_a_nodes_answer_is_checked_before_it_is_used(self):
+        good = {"hash": "AB" * 32, "chainid": 98, "bits": helpers.EASY_BITS, "height": 31}
+        bad = [
+            "not an object",
+            {**good, "hash": "ab" * 31},
+            {**good, "hash": "zz" * 32},
+            {**good, "chainid": 70000},
+            {**good, "chainid": -1},
+            {**good, "bits": "1d80ffff"},   # a negative target
+            {**good, "bits": "ff7fffff"},   # more than 256 bits
+            {k: v for k, v in good.items() if k != "bits"},
+        ]
+        answers = iter([good] + bad)
+        node = helpers.FakeNode(lambda m, p: next(answers))
+        self.addCleanup(node.close)
+        chain = AuxChain("DOGE", RpcClient(node.url, "u", "p"), "nAddress")
+        self.assertEqual(chain.get_work().hash_display, "ab" * 32)   # upper case from a node is lower case here
+        for _ in bad:
+            with self.assertRaises((ValueError, KeyError, TypeError)):
+                chain.get_work()
+
+    def test_a_target_is_never_more_than_256_bits(self):
+        self.assertEqual(auxpow.target_from_bits("2100ffff"), 0)
+        self.assertLessEqual(auxpow.target_from_bits("207fffff"), auxpow.MAX_TARGET)
+        self.assertEqual(auxpow.target_from_bits("2000ffff"), 0xFFFF << 232)
+
+    def test_a_nodes_words_reach_the_journal_as_one_printable_line(self):
+        node = helpers.FakeNode(lambda m, p: RuntimeError("bad\nline\x1b[31m " + "x" * 500))
+        self.addCleanup(node.close)
+        outcome, detail = AuxChain("DOGE", RpcClient(node.url, "u", "p"), "a").submit("aa", "beef")
+        self.assertEqual(outcome, "rejected")
+        self.assertNotIn("\n", detail)
+        self.assertNotIn("\x1b", detail)
+        self.assertLessEqual(len(detail), 300)
+
     def test_handing_in_tells_accepted_refused_and_no_answer_apart(self):
         answers = iter([True, False, RuntimeError("bad-auxpow")])
         node = helpers.FakeNode(lambda m, p: next(answers))
@@ -308,10 +381,12 @@ class Nodes(unittest.TestCase):
         doge.w = dingo.w = RpcUnreachable("down")
         poller.poll_once()
         self.assertIsNone(history.current())
-        # Two chains that claim one chain id: nothing is committed to.
+        # Two chains that claim one chain id: the first by name keeps its place, the other says why it is out.
         doge.w, dingo.w = work("DOGE", 98, 1), work("DINGO", 98, 2)
         poller.poll_once()
-        self.assertIsNone(history.current())
+        self.assertEqual([p.work.chain for p in history.current().placed], ["DINGO"])
+        self.assertFalse(poller.status()["DOGE"]["ok"])
+        self.assertIn("DINGO", poller.status()["DOGE"]["error"])
 
 
 class Proxying(unittest.TestCase):
@@ -387,10 +462,49 @@ class Proxying(unittest.TestCase):
         self.assertTrue(self.seen.wait(5))
         self.assertEqual(self.blocks, ["abcd", "00"])
 
+    def test_a_caller_the_node_turns_away_gets_nothing_done_for_it(self):
+        # The node refuses the credentials: the block is not tried against any merged chain.
+        import http.server
+
+        class Refusing(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(401)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        node = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Refusing)
+        threading.Thread(target=node.serve_forever, daemon=True).start()
+        self.addCleanup(node.server_close)
+        self.addCleanup(node.shutdown)
+        seen = []
+        server = make_server("127.0.0.1", 0, f"http://127.0.0.1:{node.server_address[1]}", self.history, seen.append, dict)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        request = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}", data=b'{"id":1,"method":"submitblock","params":["abcd"]}')
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            urllib.request.urlopen(request, timeout=10)
+        self.assertEqual(raised.exception.code, 401)
+        time.sleep(0.3)
+        self.assertEqual(seen, [])
+
+    def test_a_request_line_that_is_not_a_path_is_refused(self):
+        import socket
+
+        # A request line naming another server is never turned into a call to it, or to the node.
+        with socket.create_connection(self.server.server_address, timeout=10) as sock:
+            sock.sendall(b"POST http://elsewhere.example/ HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}")
+            self.assertIn(b" 400 ", sock.recv(200))
+        self.assertEqual(self.node.calls, [])
+
     def test_what_is_not_json_goes_through_and_what_is_too_large_does_not(self):
         code, reply = self.post(None, raw=json.dumps({"id": 1, "method": "ping"}).encode())
         self.assertEqual(code, 200)
-        request = urllib.request.Request(self.url, data=b"x", headers={"Content-Length": str(65 * 1024 * 1024)}, method="POST")
+        request = urllib.request.Request(self.url, data=b"x", headers={"Content-Length": str(17 * 1024 * 1024)}, method="POST")
         with self.assertRaises((urllib.error.HTTPError, ConnectionError, urllib.error.URLError)) as raised:
             urllib.request.urlopen(request, timeout=10)
         if isinstance(raised.exception, urllib.error.HTTPError):
@@ -415,6 +529,28 @@ class Proxying(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as raised:
             urllib.request.urlopen(self.url + "/anything-else", timeout=10)
         self.assertEqual(raised.exception.code, 404)
+
+
+class Background(unittest.TestCase):
+    def test_blocks_in_flight_are_bounded_and_are_waited_for_before_the_proxy_stops(self):
+        from mmproxy.proxy import BlockWork
+
+        release, done = threading.Event(), []
+
+        def handle(block_hex):
+            release.wait(5)
+            done.append(block_hex)
+
+        work_ = BlockWork(handle, limit=2)
+        self.assertTrue(work_.start("a"))
+        self.assertTrue(work_.start("b"))
+        self.assertFalse(work_.start("c"))     # past the limit: dropped, and said so in the log
+        release.set()
+        work_.wait(5)
+        self.assertEqual(sorted(done), ["a", "b"])
+        self.assertTrue(work_.start("d"))      # room again once the others have finished
+        work_.wait(5)
+        self.assertEqual(sorted(done), ["a", "b", "d"])
 
 
 class Settings(TempDir):

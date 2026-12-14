@@ -31,18 +31,23 @@ class Poller:
 
     def poll_once(self) -> None:
         works = []
-        for name, chain in self._chains.items():
+        for name, chain in sorted(self._chains.items()):
             try:
                 work = chain.get_work()
             except (RpcError, RpcUnreachable, KeyError, ValueError, TypeError) as e:
                 self._note(name, False, 0, str(e)[:200])
+                continue
+            # Two chains that claim one chain id cannot share a tree. The first by name keeps its place; the
+            # other is left out and says why, and every other chain carries on.
+            holder = next((w.chain for w in works if w.chain_id == work.chain_id), None)
+            if holder is not None:
+                self._note(name, False, 0, f"chain id {work.chain_id} is also {holder}'s: they cannot be merged together")
                 continue
             works.append(work)
             self._note(name, True, work.height, "")
         try:
             new_set = workset.build(works) if works else None
         except ValueError as e:
-            # Two chains that cannot share a tree: say so, and commit to nothing rather than to something wrong.
             log.error("no merged work is offered: %s", e)
             new_set = None
         current = self._history.current()

@@ -8,6 +8,7 @@ services:
   miningcore:
     environment:
       NODE_RPC_HOST: mmproxy
+      MERGED_MINING: "1"
     depends_on:
       mmproxy:
         condition: service_started

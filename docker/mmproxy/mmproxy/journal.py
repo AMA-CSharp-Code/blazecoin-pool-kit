@@ -4,7 +4,9 @@ A proof is worth a block reward for a few seconds. It is written down BEFORE it 
 merged chain's node, and the node's answer is written after, so a proxy that dies in between
 finds the proof on its next start and hands it in again (a node that already has the block says
 so; nothing is counted twice). Lines are only ever added, each one flushed to the disk. A line
-cut short by a crash is skipped on reading, never guessed at.
+cut short by a crash is skipped on reading, never guessed at. The file is kept to a size: when
+it passes the limit at start-up it is put aside as "<name>.1" (one older file is kept) and a new
+one begun, after the unanswered proofs have been read from it.
 """
 import json
 import os
@@ -12,17 +14,40 @@ import threading
 import time
 
 
+MAX_BYTES = 64 * 1024 * 1024
+
+
+def _flush_folder(folder: str) -> None:
+    """Makes a new or renamed file's entry in its folder durable, where the system lets a folder be flushed."""
+    try:
+        handle = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(handle)
+    except OSError:
+        pass
+    finally:
+        os.close(handle)
+
+
 class Journal:
-    def __init__(self, path: str):
+    def __init__(self, path: str, max_bytes: int = MAX_BYTES):
         self._path = path
         self._lock = threading.Lock()
         folder = os.path.dirname(os.path.abspath(path))
         os.makedirs(folder, mode=0o700, exist_ok=True)
+        try:
+            if os.path.getsize(path) > max_bytes:
+                os.replace(path, path + ".1")
+        except OSError:
+            pass  # no journal yet
         self._file = open(path, "a", encoding="utf-8")  # noqa: SIM115 - held open for the life of the proxy
         try:
             os.chmod(path, 0o600)
         except OSError:
             pass
+        _flush_folder(folder)
 
     def _append(self, record: dict) -> None:
         line = json.dumps(record, separators=(",", ":"), sort_keys=True)
@@ -36,7 +61,7 @@ class Journal:
                       "proof": proof_hex, "parent": parent_hash, "height": height})
 
     def outcome(self, entry_id: str, outcome: str, detail: str) -> None:
-        self._append({"t": int(time.time()), "id": entry_id, "state": outcome, "detail": detail[:300]})
+        self._append({"t": int(time.time()), "id": entry_id, "state": outcome, "detail": " ".join(detail.split())[:300]})
 
     def close(self) -> None:
         with self._lock:

@@ -73,7 +73,9 @@ Miningcore v74.
 
 ## Run it
 
-1. Follow [Docker](docker.md) first: `.env`, the pool address, a synced Blazecoin node.
+1. Follow [Docker](docker.md) first: `.env`, the pool address, a synced Blazecoin node. With merged mining
+   `POOL_NAME` must be **32 bytes or fewer**: the commitment takes 45 bytes of the 100 a coinbase script may
+   have, and Miningcore refuses to start with a longer name rather than find blocks the node would refuse.
 2. In `.env`, set `AUX_RPC_PASSWORD` to another long random password.
 3. `cp aux-chains.example.json aux-chains.json` and edit it. For each chain: a name, the node's RPC address inside
    the Docker network, its RPC user, the name of the environment variable that holds its password, and the address
@@ -98,6 +100,16 @@ Miningcore v74.
    Each merged block is two lines in that file: `found` (with the proof) and then `accepted`, `rejected` or
    `unknown`. `rejected` with "stale" is ordinary: the chain moved on between the work being handed out and the
    block being found.
+
+## Two numbers worth knowing
+
+- **How fresh the merged work is.** Miningcore takes a new template when Blazecoin has a new block, and otherwise
+  every `jobRebroadcastTimeout` seconds (10 in this kit's `config.template.json`). A merged chain that found a
+  block in between is mined on stale work until then, and a block won on stale work is refused by that chain
+  ("rejected ... stale" in the journal). With 30-second Blazecoin blocks this is a small loss; lower the timeout
+  if you merge a chain with very fast blocks, at the cost of more work sent to your miners.
+- **The journal's size.** Each merged block is about two kilobytes. Past 64 MB the file is put aside as
+  `merged-blocks.jsonl.1` at the next start and a new one begun; one older file is kept.
 
 ## Adding another chain
 
@@ -132,3 +144,12 @@ project considers fair, and some chains restrict who may merge-mine them.
   the one thing it writes.
 - The merged chains' RPC passwords come from the environment, are never logged, and are never written to the
   journal.
+- A caller the Blazecoin node turns away for its credentials gets nothing done on its behalf: its block is not
+  tried against any merged chain.
+- The Dogecoin node runs **without a wallet** on mainnet. Merged mining pays the address you give and needs no
+  key on the server.
+- What a merged chain's node answers is checked before it is used (the hash, the chain id, the target), so a
+  node that misbehaves costs its own chain and no other.
+- One thing it cannot protect: a proof is written down a few milliseconds after the pool has its answer. If the
+  proxy is killed outright in that moment (not stopped: killed), that one merged block is lost. A normal stop
+  waits for proofs in flight.

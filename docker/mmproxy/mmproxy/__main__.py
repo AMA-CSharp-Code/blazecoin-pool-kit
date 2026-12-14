@@ -9,7 +9,7 @@ from .auxchains import AuxChain
 from .journal import Journal
 from .merged import MergedMiner
 from .poller import Poller
-from .proxy import make_server
+from .proxy import BlockWork, make_server
 from .rpc import RpcClient
 from .workset import WorkHistory
 
@@ -40,7 +40,8 @@ def main() -> int:
         log.info("%d proof(s) from before the restart have no answer on record: handing them in again", len(unanswered))
         miner.resubmit(unanswered)
 
-    server = make_server(cfg.listen_host, cfg.listen_port, cfg.node_url, history, on_block, poller.status)
+    blocks = BlockWork(on_block)
+    server = make_server(cfg.listen_host, cfg.listen_port, cfg.node_url, history, blocks.start, poller.status)
     # Docker stops a container with SIGTERM: stop taking calls, then close the journal below.
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
     poller.poll_once()
@@ -53,6 +54,7 @@ def main() -> int:
     finally:
         poller.stop()
         server.server_close()
+        blocks.wait(15)  # a proof being handed in is finished before the journal is closed
         journal.close()
     return 0
 

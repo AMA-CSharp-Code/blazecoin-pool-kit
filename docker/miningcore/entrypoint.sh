@@ -29,6 +29,13 @@ case "$POOL_ADDRESS" in
   BQ*) echo "POOL_ADDRESS must be a legacy B... address: Miningcore cannot pay a coinbase to a BQ... post-quantum address"; exit 1 ;;
 esac
 
+# Merged mining puts 45 more bytes into every coinbase script, which a node refuses past 100 bytes. With the
+# height, the time and Miningcore's own bytes that leaves 34 for the pool name; 32 is the limit kept here.
+if [ "${MERGED_MINING:-0}" = 1 ] && [ "$(printf '%s' "$POOL_NAME" | wc -c)" -gt 32 ]; then
+  echo "POOL_NAME is $(printf '%s' "$POOL_NAME" | wc -c) bytes: with merged mining it must be 32 bytes or fewer, or every block the pool finds would be refused"
+  exit 1
+fi
+
 export NODE_RPC_HOST POOL_ADDRESS FEE_ADDRESS POOL_NAME FEE_PERCENT PAYMENTS MINIMUM_PAYMENT SMALL_DIFF SMALL_MIN_DIFF RPC_USER RPC_PASSWORD DB_PASSWORD
 mkdir -p /app/data
 envsubst < /app/config.template.json > /app/data/config.json

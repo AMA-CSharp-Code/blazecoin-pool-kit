@@ -10,6 +10,7 @@ import struct
 
 MAGIC = bytes.fromhex("fabe6d6d")
 ZERO = bytes(32)
+MAX_TARGET = (1 << 256) - 1
 MAX_TREE_SIZE = 1 << 11  # far more slots than any pool has chains; a bound on the search below
 
 
@@ -36,7 +37,9 @@ def target_from_bits(bits_hex: str) -> int:
         return 0
     if exponent <= 3:
         return mantissa >> (8 * (3 - exponent))
-    return mantissa << (8 * (exponent - 3))
+    if exponent > 32:
+        return 0  # more than 256 bits: not a target any chain can mean
+    return min(mantissa << (8 * (exponent - 3)), MAX_TARGET)
 
 
 def display_to_internal(hex_hash: str) -> bytes:

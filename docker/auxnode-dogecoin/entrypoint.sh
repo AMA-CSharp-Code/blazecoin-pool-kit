@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts dogecoind as a merged chain's node. Writes dogecoin.conf on the first start (rpcauth from AUX_RPC_USER
+# Starts dogecoind as a merged chain's node (without a wallet, except on regtest). Writes dogecoin.conf on the first start (rpcauth from AUX_RPC_USER
 # and AUX_RPC_PASSWORD, never the password itself) and stops the node cleanly when the container stops.
 # NETWORK=regtest: a private chain for the kit's test. Thirty blocks are mined (merged mining is allowed on
 # Dogecoin's regtest from block 20) and an address of the node's wallet is written to /shared/aux-dogecoin-address.
@@ -30,6 +30,10 @@ cli=(dogecoin-cli -datadir=/data -rpcport=22555)
 if [ "$NETWORK" = regtest ]; then
   args+=(-regtest -listen=0 -connect=0)
   cli+=(-regtest)
+else
+  # Merged mining pays the address in aux-chains.json and needs no wallet on this node, so it runs without one:
+  # no key is ever on this server. (The regtest test keeps the wallet, to have an address to pay.)
+  args+=(-disablewallet)
 fi
 
 stop_node() { "${cli[@]}" stop >/dev/null 2>&1 || true; }

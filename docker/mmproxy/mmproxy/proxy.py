@@ -16,8 +16,42 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 log = logging.getLogger("mmproxy.proxy")
 
-MAX_BODY = 64 * 1024 * 1024  # a full block, in hex, inside a batch: generous, and still a limit
+MAX_BODY = 16 * 1024 * 1024  # a full block in hex is 8 MB at most: twice that, and still a limit
 FORWARD_TIMEOUT = 120
+IDLE_TIMEOUT = 300           # a connection that says nothing for this long is closed
+MAX_BLOCKS_IN_FLIGHT = 32
+
+
+class BlockWork:
+    """Runs the merged-mining side of each submitted block on its own thread, and can wait for them all.
+
+    Not daemon threads: a proof being handed in when the proxy is told to stop is finished first.
+    The number in flight is bounded; past that a block is dropped with a line in the log, because
+    a pool does not find blocks by the dozen in a moment and something that does is not a pool.
+    """
+
+    def __init__(self, handle, limit: int = MAX_BLOCKS_IN_FLIGHT):
+        self._handle = handle
+        self._limit = limit
+        self._threads = set()
+        self._lock = threading.Lock()
+
+    def start(self, block_hex: str) -> bool:
+        with self._lock:
+            self._threads = {t for t in self._threads if t.is_alive()}
+            if len(self._threads) >= self._limit:
+                log.warning("%d submitted blocks are still being handled: this one is not tried against the merged chains", self._limit)
+                return False
+            thread = threading.Thread(target=self._handle, args=(block_hex,), name="mm-block")
+            self._threads.add(thread)
+        thread.start()
+        return True
+
+    def wait(self, timeout: float) -> None:
+        with self._lock:
+            threads = list(self._threads)
+        for thread in threads:
+            thread.join(timeout)
 
 
 def add_commitment(template, work_set) -> None:
@@ -47,6 +81,7 @@ def make_handler(node_url: str, history, on_block, status):
         protocol_version = "HTTP/1.1"
         server_version = "mmproxy"
         sys_version = ""
+        timeout = IDLE_TIMEOUT
 
         def log_message(self, fmt, *args):  # the default writes every request to stderr
             pass
@@ -69,6 +104,10 @@ def make_handler(node_url: str, history, on_block, status):
                 self._send(404, b'{"error":"not found"}')
 
         def do_POST(self):
+            if not self.path.startswith("/") or self.path.startswith("//"):
+                self.close_connection = True
+                self._send(400, b'{"error":"the request line must name a path"}')
+                return
             try:
                 length = int(self.headers.get("Content-Length", ""))
             except ValueError:
@@ -106,9 +145,11 @@ def make_handler(node_url: str, history, on_block, status):
                 answer = self._with_commitment(answer, parsed)
             self._send(code, answer)
 
-            # After the pool has its answer. The work in a submitted block is done whatever the node said of it.
-            for block_hex in blocks:
-                threading.Thread(target=on_block, args=(block_hex,), name="mm-block", daemon=True).start()
+            # After the pool has its answer. The work in a submitted block is done whatever the node said of the
+            # block. But a caller the node turned away for its credentials gets nothing done on its behalf.
+            if code not in (401, 403):
+                for block_hex in blocks:
+                    on_block(block_hex)
 
         @staticmethod
         def _with_commitment(answer: bytes, request) -> bytes:
