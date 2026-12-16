@@ -40,5 +40,5 @@ Add the coin in the admin panel with:
 ## Anything else
 
 Any pool software that mines Litecoin through `getblocktemplate` should work with these values: scrypt N=1024 r=1,
-share multiplier 65536, RPC 55413, legacy `B…` coinbase address, no witness commitment. See
+share multiplier 65536, RPC 55413, legacy `B…` coinbase address, no witness data in the coinbase. See
 [what is different](blazecoin-specifics.md).
