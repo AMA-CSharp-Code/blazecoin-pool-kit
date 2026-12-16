@@ -38,7 +38,7 @@ docker compose run --rm check-node
 
 ```
 OK    Blazecoin mainnet
-OK    version /Blazecoin:2.2.0/
+OK    version /Blazecoin:2.2.1/
 OK    12 connections to other nodes
 OK    synced to block 4,519,846
 OK    ready for the soft fork at block 4,750,000 (about 80 days away)

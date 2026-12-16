@@ -13,7 +13,7 @@ name: blazecoin-pool
 services:
   node:
     build: ./node
-    image: blazecoin-pool-kit/node:2.2.0
+    image: blazecoin-pool-kit/node:2.2.1
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -115,7 +115,7 @@ services:
   # A second node for the pool's node to connect to (Miningcore waits for at least one peer).
   peer:
     profiles: [regtest]
-    image: blazecoin-pool-kit/node:2.2.0
+    image: blazecoin-pool-kit/node:2.2.1
     depends_on: [node]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

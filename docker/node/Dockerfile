@@ -3,8 +3,8 @@
 # D917 DA4A D9EA 8B1A C026  CA44 6915 9512 7A77 ACDD), and the archive must match that file and the hash below.
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
-ARG BLZ_VERSION=2.2.0
-ARG BLZ_SHA256=c958df6550bba42fa93a572d493111de359b399c668575bdfcc45928719c5f14
+ARG BLZ_VERSION=2.2.1
+ARG BLZ_SHA256=7fe0606ccb7cfcf870cbcc3f36b148a6ac683205cf658cb54ba3d00e7578e0ac
 ARG BLZ_RELEASES=https://github.com/AMA-CSharp-Code/blazecoin-core/releases/download
 
 RUN apt-get update \
