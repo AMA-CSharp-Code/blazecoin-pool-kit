@@ -77,8 +77,12 @@ code=$(curl -s -w '
   "http://127.0.0.1:4000/API/ADMIN/pools/blz/miners/${address}/settings" | tail -n 1)
 [ "$code" = 403 ] || { echo "FAIL: a miner's settings could be changed through the admin API (${code})"; exit 1; }
 
+# The node check runs against this node and finds nothing to fix (on a test chain it leaves the mainnet checks out).
+check=$("${compose[@]}" run --rm -T -e POOL_ADDRESS="$address" check-node 2>/dev/null) || { echo "FAIL: the node check found something to fix: ${check}"; exit 1; }
+case "$check" in *"is a legacy address"*"can send payouts"*"gives work"*READY*) ;; *) echo "FAIL: the node check did not report as expected: ${check}"; exit 1 ;; esac
+
 # The node must finish its own shutdown (database and wallet flushed) before its container ends.
 "${compose[@]}" stop node >/dev/null 2>&1
 "${compose[@]}" logs --no-log-prefix node 2>/dev/null | grep "Shutdown:" | tail -1 | grep -q "Shutdown: done" || { echo "FAIL: the node container ended before the node finished shutting down"; exit 1; }
 
-echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}; the admin API refused outside callers; the node shut down cleanly"
+echo "PASS: block ${height} found through the stratum port, recorded by Miningcore, in the node's chain, paying ${address}; the admin API refused outside callers; the node check found the node ready; the node shut down cleanly"

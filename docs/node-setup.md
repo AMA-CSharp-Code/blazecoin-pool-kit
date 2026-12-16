@@ -77,6 +77,9 @@ blazecoin-cli -rpcwallet=pool getnewaddress "pool" legacy      # -> B...
   keep the copy offline. Never copy the wallet file itself while the daemon is running.
 - Change from payouts goes to a post-quantum address in the same wallet. That is normal; the wallet can spend it.
 
+Then run the [node check](check-node.md): it goes through everything on this page and says what, if anything, is left
+to fix.
+
 ## 5. Upgrades
 
 Watch the releases page. A normal upgrade: `blazecoin-cli stop`, replace the two binaries, start again (no reindex

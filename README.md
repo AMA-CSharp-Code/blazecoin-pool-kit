@@ -27,7 +27,7 @@ settings below.
 | Coinbase maturity | **30** blocks |
 | Block reward | **25.8125 BLZ** (halves every 1,051,200 blocks; next at block 5,256,000) |
 | Pool address | a legacy **`B…`** address (P2PKH) |
-| SegWit | never active: no witness commitment to handle |
+| SegWit | never active: a witness commitment is not needed, and no witness data is allowed in a block |
 | Share multiplier | 65536 (as Litecoin) |
 
 ## Read in this order
@@ -38,22 +38,19 @@ settings below.
 3. [Other pool software](docs/other-pool-software.md): NOMP-family and YIIMP settings (**untested**: tell us how it
    goes).
 4. [What is different about Blazecoin](docs/blazecoin-specifics.md): the points operators trip on.
-5. [First-block checklist](docs/first-block-checklist.md): before you open to the public.
+5. [First-block checklist](docs/first-block-checklist.md): before you open to the public. The
+   [node check](docs/check-node.md) goes through its node half for you in one command.
 6. [Getting listed](docs/getting-listed.md): explorer links, logo, MiningPoolStats, our Mining page.
 
 **Or in one command:** [Docker](docs/docker.md) runs the node, Miningcore and its database together, built from
 pinned and checked sources, with a test that mines a block on a private chain first.
 
 **Merged mining:** [Blazecoin as the parent chain](docs/merged-mining.md). A small proxy between Miningcore and the
-node lets the pool's Blazecoin work also win blocks on other scrypt chains (Dogecoin is the worked example), with
+node lets the pool's Blazecoin work also win blocks on other scrypt chains (Dogecoin and Pepecoin are the worked examples), with
 Miningcore unchanged. Read what it does and does not do before you use it: it does not share the merged coins
 among miners.
 
-`config/` holds the files to copy: `blazecoin.conf.example`, `miningcore-coin.json`, `miningcore-pool.example.json`.
-
-## Coming next
-
-A node check script.
+`tools/check_node.py` is the node check. `config/` holds the files to copy: `blazecoin.conf.example`, `miningcore-coin.json`, `miningcore-pool.example.json`.
 
 ## Contact
 

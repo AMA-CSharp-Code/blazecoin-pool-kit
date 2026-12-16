@@ -2,7 +2,7 @@
 
 Before you announce the pool.
 
-**Node**
+**Node** (the [node check](check-node.md) goes through all of these but the third in one command)
 - [ ] `blazecoin-cli getblockchaininfo`: `initialblockdownload` is `false` and `blocks` equals `headers`.
 - [ ] `blazecoin-cli getnetworkinfo`: version **2.2.0 or later**, more than a few connections. Block 4,750,000
       needs it (see [the soft fork](blazecoin-specifics.md#soft-fork-at-block-4750000)).

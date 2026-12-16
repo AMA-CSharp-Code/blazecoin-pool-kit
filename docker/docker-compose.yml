@@ -93,6 +93,24 @@ services:
       - "127.0.0.1:4000:4000"
     networks: [pool]
 
+  # Asks the node whether it is ready for a pool, prints the answer and ends (see docs/check-node.md):
+  #   docker compose run --rm check-node
+  check-node:
+    profiles: [check]
+    image: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    user: "65534:65534"
+    environment:
+      BLZ_RPC_USER: ${RPC_USER}
+      BLZ_RPC_PASSWORD: ${RPC_PASSWORD}
+      POOL_ADDRESS: ${POOL_ADDRESS:-}
+    entrypoint: ["/bin/sh", "-c", 'exec python /tools/check_node.py --url http://node:55413 --address "$$POOL_ADDRESS"']
+    volumes:
+      - ../tools:/tools:ro
+    networks: [pool]
+
   # Regtest test only: docker compose --profile regtest up (see docs/docker.md).
   # A second node for the pool's node to connect to (Miningcore waits for at least one peer).
   peer:

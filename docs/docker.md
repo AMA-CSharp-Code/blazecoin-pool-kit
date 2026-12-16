@@ -30,7 +30,7 @@ It builds everything, starts the stack on a private regtest chain, lets the CPU 
 passes when Miningcore has recorded a block that the node has in its chain, paying the pool address and carrying the
 pool name. Then it removes everything it made, including its volumes. The first run builds Miningcore and takes a
 while; later runs take a few minutes. It needs `bash`, `curl` and Python 3 on the machine running it, and ports
-3032, 3033 and 4000 free. Last passed: 2026-12-14, Docker 29.5 on Windows (Docker Desktop), node 2.2.0,
+3032, 3033 and 4000 free. Last passed: 2026-12-16, Docker 29.5 on Windows (Docker Desktop), node 2.2.0,
 Miningcore on .NET 8.0.34.
 
 **How the containers are held down.** Every base image is pinned by digest, so a rebuild next month uses the same
@@ -75,6 +75,12 @@ Put it in `.env` as `POOL_ADDRESS` (and `FEE_ADDRESS` if the fee goes elsewhere)
 ```bash
 docker compose up -d --build
 docker compose logs -f miningcore
+```
+
+Ask the node whether it is ready (the [node check](check-node.md), in a container of its own):
+
+```bash
+docker compose run --rm check-node
 ```
 
 Point a miner at `stratum+tcp://YOUR_SERVER:3032` (or 3033 for large ASICs), with a Blazecoin address as the user
