@@ -1,0 +1,38 @@
+# A second merged chain, Pepecoin, added on top of the first. It is also the pattern for adding any other: a node,
+# its password passed to the proxy, and an entry in aux-chains.json.
+#   docker compose -f docker-compose.yml -f docker-compose.merged.yml -f docker-compose.merged-pepecoin.yml up -d --build
+# Put PEP_RPC_PASSWORD in .env, and copy Pepecoin's entry from aux-chains.two.example.json into aux-chains.json.
+
+services:
+  mmproxy:
+    environment:
+      PEP_RPC_PASSWORD: ${PEP_RPC_PASSWORD}
+
+  auxnode-pepecoin:
+    build:
+      context: ./auxnode
+      args:
+        AUX_COIN: pepecoin
+        AUX_VERSION: 1.1.0
+        # From the SHA256SUMS.asc of Pepecoin Core's v1.1.0 release.
+        AUX_SHA256: 9d7ef948e5726c9941cbc5307b4a0b725edc715bc10ed5515154485faecd710b
+        AUX_RELEASES: https://github.com/pepecoinppc/pepecoin/releases/download
+    image: blazecoin-pool-kit/pepecoin:1.1.0
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    stop_grace_period: 3m          # the node must flush its database; never cut this short
+    environment:
+      NETWORK: ${NETWORK:-main}
+      AUX_RPC_PORT: 33873          # inside the Docker network only: never publish it
+      AUX_RPC_USER: auxrpc
+      AUX_RPC_PASSWORD: ${PEP_RPC_PASSWORD}
+    volumes:
+      - pepecoin-data:/data
+      - shared:/shared
+    ports:
+      - "${PEP_P2P_PUBLISH:-33874}:33874"
+    networks: [pool]
+
+volumes:
+  pepecoin-data:

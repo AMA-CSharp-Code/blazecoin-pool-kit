@@ -1,0 +1,18 @@
+{
+  "chains": [
+    {
+      "name": "DOGE",
+      "rpcUrl": "http://auxnode-dogecoin:22555",
+      "rpcUser": "auxrpc",
+      "rpcPasswordEnv": "AUX_RPC_PASSWORD",
+      "payoutAddress": "REPLACE_WITH_A_DOGECOIN_ADDRESS_WHOSE_KEY_YOU_HOLD"
+    },
+    {
+      "name": "PEP",
+      "rpcUrl": "http://auxnode-pepecoin:33873",
+      "rpcUser": "auxrpc",
+      "rpcPasswordEnv": "PEP_RPC_PASSWORD",
+      "payoutAddress": "REPLACE_WITH_A_PEPECOIN_ADDRESS_WHOSE_KEY_YOU_HOLD"
+    }
+  ]
+}

@@ -63,13 +63,16 @@ From the `docker/` folder:
 ./test-merged.sh
 ```
 
-It builds everything, starts Blazecoin and Dogecoin on private regtest chains with the proxy in between, mines
-through the stratum port, and passes when the Dogecoin node has in its chain a block proven by a Blazecoin block
-the miner found, paying the address the proxy was given. It then kills the proxy, checks that its journal is whole
-and that merged mining carries on, and removes everything it made.
+It builds everything, starts Blazecoin, Dogecoin and Pepecoin on private regtest chains with the proxy in between,
+and mines through the stratum port. It passes when **one** Blazecoin block has won a block on both merged chains, each
+of those blocks is in its chain with a proof that names that Blazecoin block, and each pays the address the proxy was
+given. Then it takes each merged chain's node away in turn and checks that the other chain and Blazecoin carry on, and
+that the missing chain is merged again when its node is back. Last it kills the proxy, checks that its journal is
+whole and that merged mining carries on, and removes everything it made. `./test-merged.sh one` does the same with
+Dogecoin alone.
 
-Last passed: 2026-12-14, Docker 29.5 on Windows (Docker Desktop), Blazecoin Core 2.2.0, Dogecoin Core 1.14.9,
-Miningcore v74.
+Last passed: 2026-12-16 with both chains and with one, Docker 29.5 on Windows (Docker Desktop), Blazecoin Core 2.2.0,
+Dogecoin Core 1.14.9, Pepecoin Core 1.1.0, Miningcore v74. It has been tested on private chains only, not on mainnet.
 
 ## Run it
 
@@ -113,7 +116,16 @@ Miningcore v74.
 
 ## Adding another chain
 
-The compose file starts one merged chain's node, Dogecoin, as the example. For another chain:
+`docker-compose.merged.yml` starts one merged chain's node, Dogecoin. `docker-compose.merged-pepecoin.yml` adds a
+second, Pepecoin, and is the pattern to copy:
+
+```bash
+cp aux-chains.two.example.json aux-chains.json        # then put your two addresses in it, and PEP_RPC_PASSWORD in .env
+docker compose -f docker-compose.yml -f docker-compose.merged.yml -f docker-compose.merged-pepecoin.yml up -d --build
+```
+
+Both nodes come from one build, `docker/auxnode`. A coin built from Dogecoin Core 1.14 with the usual Linux archive
+needs only other settings (its name, version, hash and release address), not another Dockerfile. For any other chain:
 
 - run its node however you run nodes (a container on the same Docker network is simplest), with RPC reachable
   from `mmproxy` and from nothing outside;
@@ -146,7 +158,7 @@ project considers fair, and some chains restrict who may merge-mine them.
   journal.
 - A caller the Blazecoin node turns away for its credentials gets nothing done on its behalf: its block is not
   tried against any merged chain.
-- The Dogecoin node runs **without a wallet** on mainnet. Merged mining pays the address you give and needs no
+- The merged chains' nodes the kit starts run **without a wallet** on mainnet. Merged mining pays the address you give and needs no
   key on the server.
 - What a merged chain's node answers is checked before it is used (the hash, the chain id, the target), so a
   node that misbehaves costs its own chain and no other.

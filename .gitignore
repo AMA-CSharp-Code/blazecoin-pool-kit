@@ -1,5 +1,6 @@
 docker/.env
 docker/.env.regtest-test
+docker/.env.merged-test
 __pycache__/
 *.pyc
 # Your own merged-chain list (addresses, node names): copied from aux-chains.example.json.
