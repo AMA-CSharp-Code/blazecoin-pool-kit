@@ -71,7 +71,7 @@ that the missing chain is merged again when its node is back. Last it kills the 
 whole and that merged mining carries on, and removes everything it made. `./test-merged.sh one` does the same with
 Dogecoin alone.
 
-Last passed: 2026-12-16 with both chains (and with one on 2.2.0 the same day), Docker 29.5 on Windows (Docker Desktop), Blazecoin Core 2.2.1,
+Last passed: 2026-12-24 with both chains, Docker 29.5 on Windows (Docker Desktop), Blazecoin Core 2.2.2,
 Dogecoin Core 1.14.9, Pepecoin Core 1.1.0, Miningcore v74. It has been tested on private chains only, not on mainnet.
 
 ## Run it
